@@ -5,10 +5,11 @@
   "display": "standalone",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "image_21c4edce.jpg",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/jpeg"
     }
   ]
 }
+
 
