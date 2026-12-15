@@ -2,6 +2,13 @@
   "name": "HemaGame",
   "short_name": "HemaGame",
   "start_url": "index.html",
-  "display": "standalone"
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
 
