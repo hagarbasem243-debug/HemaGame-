@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>صراع البقاء: حرب الموتى الأحياء - HemaGame</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: rgba(12, 15, 22, 0.92);
+      --border: rgba(255, 255, 255, 0.14);
+      --amber: #f59e0b;
+      --amber-light: #fcd34d;
+      --red: #ef4444;
+      --sky: #38bdf8;
+      --emerald: #10b981;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      user-select: none; touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    button {
+      font-family: inherit; cursor: pointer; border: 1px solid var(--border);
+      color: var(--text); background: #18181b; border-radius: 10px;
+      font-weight: 800; transition: transform .08s, background .15s, opacity .15s;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--amber); color: #090b10; border-color: #fbbf24; }
+    .btn-primary:hover:not(:disabled) { background: #fbbf24; }
+    .btn-sky { background: rgba(56, 189, 248, 0.18); color: #bae6fd; border-color: rgba(56, 189, 248, 0.5); }
+    .btn-emerald { background: rgba(16, 185, 129, 0.2); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.5); }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fecaca; border-color: rgba(239, 68, 68, 0.45); }
+
+    /* HUD */
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 10px;
+    }
+    .hud-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card {
+      pointer-events: auto; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 12px; box-shadow: 0 10px 25px rgba(0,0,0,.45);
+    }
+    .stat-box { min-width: 195px; display: flex; flex-direction: column; gap: 5px; }
+    .bar-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .bar-track { height: 7px; background: #27272a; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; transition: width .12s; }
+    .hp-fill { background: linear-gradient(90deg, #dc2626, #fb7185); }
+    .sh-fill { background: #38bdf8; }
+    .level-box { display: flex; align-items: center; gap: 14px; text-align: center; }
+    .level-num { font-size: 22px; font-weight: 900; color: var(--amber); line-height: 1.1; }
+    .actions-top { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions-top button { min-height: 40px; padding: 8px 12px; font-size: 12px; }
+
+    #boss-bar {
+      margin: 6px auto 0; width: 100%; max-width: 520px; display: none;
+      border-color: rgba(239, 68, 68, 0.55); background: rgba(15, 10, 12, 0.95);
+    }
+    #wave-banner {
+      pointer-events: auto; margin: 6px auto 0; display: none; align-items: center;
+      flex-wrap: wrap; justify-content: center; gap: 8px;
+      border-color: rgba(16, 185, 129, 0.5); font-size: 13px; font-weight: 700; color: #6ee7b7;
+    }
+    #notifications {
+      position: fixed; top: 105px; left: 50%; transform: translateX(-50%); z-index: 25;
+      display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; width: 90%; max-width: 420px;
+    }
+    .notif {
+      padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 800;
+      border: 1px solid var(--border); background: rgba(9, 11, 16, 0.94); text-align: center;
+    }
+
+    .hud-bottom {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px;
+    }
+    .skills-bar, .weapon-bar {
+      pointer-events: auto; display: flex; gap: 6px; max-width: 100%; overflow-x: auto;
+    }
+    .skill-btn {
+      position: relative; overflow: hidden; min-width: 84px; padding: 7px 9px;
+      text-align: right; display: flex; flex-direction: column; gap: 3px; font-size: 11px;
+    }
+    .skill-cd {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.62); pointer-events: none;
+    }
+    .weapon-box { display: flex; flex-direction: column; gap: 6px; min-width: 240px; max-width: 440px; }
+    .weapon-list { display: flex; gap: 5px; overflow-x: auto; }
+    .weapon-chip { padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+
+    /* Mobile Touch Controls */
+    #mobile-controls {
+      position: fixed; inset: auto 0 110px 0; z-index: 20; display: none;
+      justify-content: space-between; align-items: flex-end; padding: 0 14px; pointer-events: none;
+    }
+    .joy-base {
+      pointer-events: auto; width: 104px; height: 104px; border-radius: 50%;
+      border: 2px solid rgba(245, 158, 11, 0.55); background: rgba(9, 11, 16, 0.72);
+      display: flex; align-items: center; justify-content: center; position: relative; touch-action: none;
+    }
+    .joy-knob {
+      width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fcd34d;
+      background: rgba(245, 158, 11, 0.55);
+    }
+    .touch-right { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .fire-btn {
+      width: 82px; height: 82px; border-radius: 50%; background: rgba(220, 38, 38, 0.9);
+      border: 2px solid #fca5a5; color: #fff; font-size: 13px; font-weight: 900; touch-action: none;
+    }
+
+    /* Overlays & Shop */
+    .overlay {
+      position: fixed; inset: 0; z-index: 30; background: rgba(5, 7, 11, 0.86);
+      display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto;
+    }
+    .modal {
+      width: 100%; max-width: 740px; background: #111319; border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px; box-shadow: 0 25px 60px rgba(0,0,0,0.7); max-height: 92vh;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .welcome-banner {
+      text-align: center; padding-bottom: 12px; margin-bottom: 12px;
+      border-bottom: 1px solid rgba(245, 158, 11, 0.25);
+      font-size: clamp(20px, 3.6vw, 30px); font-weight: 900;
+      background: linear-gradient(270deg, #fcd34d, #fef08a, #fb923c);
+      -webkit-background-clip: text; color: transparent;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .mini-card {
+      background: rgba(24, 24, 27, 0.8); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .tabs button { padding: 9px 14px; font-size: 12px; white-space: nowrap; }
+    .shop-body { overflow-y: auto; flex: 1; padding-left: 4px; }
+
+    @media (max-height: 500px) {
+      #mobile-controls { bottom: 10px; }
+      .hud-bottom { max-width: 55vw; margin: 0 auto; justify-content: center; }
+      .stat-box { min-width: 165px; padding: 6px 10px; }
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="arena"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div>
+      <div class="hud-top">
+        <div class="card stat-box">
+          <div class="bar-row"><span style="color:#fb7185">الصحة</span><span id="hud-hp">140 / 140</span></div>
+          <div class="bar-track"><div id="hud-hp-bar" class="bar-fill hp-fill" style="width:100%"></div></div>
+          <div class="bar-row"><span style="color:#38bdf8">الدرع</span><span id="hud-sh">50 / 50</span></div>
+          <div class="bar-track"><div id="hud-sh-bar" class="bar-fill sh-fill" style="width:100%"></div></div>
+          <div class="bar-row" style="border-top:1px solid var(--border);padding-top:4px;margin-top:2px;">
+            <span style="color:#fbbf24" id="hud-coins">العملات: 120</span>
+            <span style="color:var(--muted)" id="hud-kills">القتلى: 0</span>
+          </div>
+        </div>
+
+        <div class="card level-box">
+          <div>
+            <div style="font-size:11px;color:var(--muted)" id="hud-era">المستوى · الحقبة 1</div>
+            <div class="level-num" id="hud-level">1</div>
+          </div>
+          <div style="width:1px;height:28px;background:var(--border)"></div>
+          <div>
+            <div style="font-size:11px;color:var(--muted)">الأعداء</div>
+            <div style="font-size:18px;font-weight:800" id="hud-rem">0</div>
+          </div>
+          <div style="width:1px;height:28px;background:var(--border)"></div>
+          <div>
+            <div style="font-size:11px;color:var(--muted)">الصعوبة</div>
+            <div style="font-size:16px;font-weight:800;color:#34d399" id="hud-diff">×1.00</div>
+          </div>
+        </div>
+
+        <div class="actions-top">
+          <button class="btn-primary" id="btn-shop">المتجر والأسلحة [B]</button>
+          <button class="btn-sky" id="btn-fullscreen">لعب بالعرض</button>
+          <button id="btn-mute">الصوت: يعمل</button>
+          <button id="btn-pause">إيقاف</button>
+        </div>
+      </div>
+
+      <div id="boss-bar" class="card">
+        <div class="bar-row" style="margin-bottom:5px;">
+          <span style="color:#f87171;font-size:14px" id="boss-name">وحش عملاق</span>
+          <span id="boss-hp-text">1000 / 1000</span>
+        </div>
+        <div class="bar-track" style="height:10px;"><div id="boss-hp-fill" class="bar-fill hp-fill" style="width:100%"></div></div>
+      </div>
+
+      <div id="wave-banner" class="card">
+        <span id="wave-msg">اكتمل المستوى!</span>
+        <button class="btn-emerald" id="btn-next-now" style="padding:6px 12px;font-size:12px;">ادخل المستوى التالي الآن</button>
+        <button class="btn-primary" id="btn-wave-shop" style="padding:6px 12px;font-size:12px;">فتح المتجر</button>
+      </div>
+    </div>
+
+    <div id="notifications"></div>
+
+    <div class="hud-bottom">
+      <div class="card skills-bar" id="skills-bar"></div>
+
+      <div class="card weapon-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-size:10px;color:var(--muted)">السلاح الحالي</div>
+            <div style="font-size:13px;font-weight:900" id="hud-weapon-name">مسدس تكتيكي</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="hud-ammo" style="font-size:17px;font-weight:900;">18 / 18</span>
+            <button id="btn-reload" style="padding:6px 10px;font-size:11px;">تلقيم [R]</button>
+          </div>
+        </div>
+        <div class="weapon-list" id="weapon-switcher"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Controls -->
+  <div id="mobile-controls">
+    <div class="joy-base" id="joy-base"><div class="joy-knob" id="joy-knob"></div></div>
+    <div class="touch-right">
+      <div style="display:flex;gap:6px;">
+        <button class="btn-sky" id="btn-autoaim" style="padding:7px 10px;font-size:11px;">تصويب تلقائي: مفعّل</button>
+        <button id="btn-mob-reload" style="padding:7px 10px;font-size:11px;">تلقيم</button>
+      </div>
+      <button class="fire-btn" id="btn-fire">إطلاق نار</button>
+    </div>
+  </div>
+
+  <!-- Menu Overlay -->
+  <div id="menu-overlay" class="overlay">
+    <div class="modal" style="max-width:680px;">
+      <div class="welcome-banner">هيما يرحب بكم في لعبة <span dir="ltr">HemaGame</span></div>
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);margin-bottom:8px;">
+        <span style="color:#34d399;font-weight:700;">تعمل بدون إنترنت · 10 أسلحة متدرجة · 6 مهارات</span>
+        <span style="color:#fbbf24;font-weight:700;" id="menu-records">أفضل مستوى: 1 · عملاتك: 120</span>
+      </div>
+      <h1 style="margin:0;font-size:26px;font-weight:900;">صراع البقاء: حرب الموتى الأحياء</h1>
+      <p style="margin:8px 0 14px;font-size:13px;color:#d4d4d8;line-height:1.6;">
+        قاتل موجات الزومبي، اجمع العملات وصناديق الإمداد، افتح أسلحة أقوى مع كل مرحلة، اشترِ المهارات القتالية، وتحدَّ الوحوش العملاقة كل 10 مستويات!
+      </p>
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div class="mini-card"><strong style="color:#38bdf8;font-size:12px;">درع الحصانة [Q]</strong><span style="font-size:11px;color:#d4d4d8;">مناعة كاملة ضد الضرر مؤقتاً.</span></div>
+        <div class="mini-card"><strong style="color:#facc15;font-size:12px;">اندفاع البرق [E]</strong><span style="font-size:11px;color:#d4d4d8;">سرعة حركة وتلقيم فائقة.</span></div>
+        <div class="mini-card"><strong style="color:#f87171;font-size:12px;">+4 مهارات للشراء</strong><span style="font-size:11px;color:#d4d4d8;">انفجار، عاصفة رصاص، تجميد، وغضب نيران!</span></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
+        <button class="btn-primary" id="btn-start" style="padding:12px 26px;font-size:15px;">ابدأ المعركة</button>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button class="btn-sky" id="btn-menu-fs" style="padding:10px 14px;font-size:12px;">اللعب بالعرض / ملء الشاشة</button>
+          <button id="btn-toggle-touch" style="padding:10px 14px;font-size:12px;">أزرار اللمس: تلقائي</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="modal" style="max-width:400px;text-align:center;">
+      <h2 style="margin:0 0 6px;">اللعبة متوقفة مؤقتاً</h2>
+      <p id="pause-stats" style="margin:0 0 16px;font-size:12px;color:var(--muted);"></p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn-primary" id="btn-resume" style="padding:11px;">استئناف القتال</button>
+        <button class="btn-sky" id="btn-pause-shop" style="padding:11px;">المتجر والأسلحة</button>
+        <button id="btn-pause-fs" style="padding:11px;">اللعب بالعرض / ملء الشاشة</button>
+        <button class="btn-danger" id="btn-pause-restart" style="padding:11px;">إعادة من المستوى 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal" style="max-width:440px;text-align:center;border-color:rgba(239,68,68,0.45);">
+      <h2 style="margin:0;font-size:28px;color:#f43f5e;">انتهت المعركة!</h2>
+      <p id="go-summary" style="margin:8px 0 16px;font-size:13px;color:#d4d4d8;"></p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn-primary" id="btn-retry-lvl" style="padding:12px;font-size:14px;">إعادة نفس المستوى بعملاتك وأسلحتك</button>
+        <button class="btn-emerald" id="btn-restart-keep" style="padding:11px;font-size:13px;">البدء من المستوى 1 مع عملاتك</button>
+        <button id="btn-fresh-zero" style="padding:9px;font-size:12px;color:var(--muted);">تصفير العملات والبدء من الصفر</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div id="shop-overlay" class="overlay hidden">
+    <div class="modal">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:20px;">المتجر والتطوير التكتيكي</h2>
+          <span id="shop-sub" style="font-size:12px;color:var(--muted);"></span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span id="shop-coins" style="color:#fbbf24;font-weight:900;font-size:14px;padding:6px 10px;background:rgba(245,158,11,.15);border-radius:8px;">120 عملة</span>
+          <button class="btn-emerald" id="btn-heal" style="padding:8px 12px;font-size:12px;">إسعاف كامل (45 عملة)</button>
+          <button id="btn-close-shop" style="padding:8px 14px;font-size:12px;">متابعة القتال</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="btn-primary" data-tab="weapons">ترسانة الأسلحة (10)</button>
+        <button data-tab="upgrades">تطوير الأسلحة</button>
+        <button data-tab="skills">المهارات والقدرات</button>
+        <button data-tab="stats">قدرات الناجي</button>
+      </div>
+      <div class="shop-body" id="shop-body"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- Data Definitions ---
+  const WEAPON_ORDER = ['pistol','smg','shotgun','rifle','sniper','plasma','flamethrower','minigun','laser','voidCannon'];
+  const WEAPONS = {
+    pistol:       { name:'مسدس تكتيكي',       desc:'سلاح البداية المتوازن.',                   unlock:1,  cost:0,    dmg:38,  rate:4.4,  mag:18, reload:0.85, pellets:1, spread:0.03, spd:650, range:520, pierce:false, splash:0,   col:'#fbbf24' },
+    smg:          { name:'رشاش خفيف سريع',    desc:'وابل رصاص سريع لصد العدّائين.',           unlock:2,  cost:90,   dmg:24,  rate:8.6,  mag:32, reload:0.95, pellets:1, spread:0.08, spd:680, range:460, pierce:false, splash:0,   col:'#fde047' },
+    shotgun:      { name:'بندقية رش قتالية',  desc:'6 شظايا متناثرة بضرر مدمّر عن قرب.',       unlock:3,  cost:140,  dmg:24,  rate:1.9,  mag:10, reload:1.15, pellets:6, spread:0.25, spd:600, range:340, pierce:false, splash:0,   col:'#f97316' },
+    rifle:        { name:'بندقية هجومية آلية',desc:'دقة عالية ومعدل إطلاق مستمر.',             unlock:5,  cost:260,  dmg:34,  rate:9.8,  mag:40, reload:1.1,  pellets:1, spread:0.05, spd:760, range:580, pierce:false, splash:0,   col:'#38bdf8' },
+    sniper:       { name:'بندقية قنص خارقة',  desc:'طلقة تخترق عدة زومبي في خط واحد.',         unlock:7,  cost:400,  dmg:145, rate:1.7,  mag:8,  reload:1.25, pellets:1, spread:0.01, spd:980, range:720, pierce:true,  splash:0,   col:'#34d399' },
+    plasma:       { name:'مدفع البلازما',     desc:'سلاح المرحلة 10! كرات بلازما متفجرة.',      unlock:10, cost:550,  dmg:92,  rate:3.2,  mag:20, reload:1.25, pellets:1, spread:0.02, spd:580, range:560, pierce:false, splash:85,  col:'#22d3ee' },
+    flamethrower: { name:'قاذف اللهب الحارق', desc:'كرات نارية تحرق الحشود القريبة.',          unlock:12, cost:760,  dmg:46,  rate:11.5, mag:60, reload:1.35, pellets:2, spread:0.18, spd:420, range:290, pierce:false, splash:48,  col:'#fb923c' },
+    minigun:      { name:'الرشاش الدوار',     desc:'سيل لا يتوقف من الرصاص.',                unlock:15, cost:1020, dmg:42,  rate:15.5, mag:90, reload:1.5,  pellets:1, spread:0.09, spd:820, range:600, pierce:false, splash:0,   col:'#a78bfa' },
+    laser:        { name:'مدفع الليزر الخارق',desc:'سلاح المستوى 20! حزم ليزر ثاقبة.',         unlock:20, cost:1380, dmg:135, rate:5.8,  mag:30, reload:1.2,  pellets:1, spread:0.01, spd:1050,range:720, pierce:true,  splash:0,   col:'#f43f5e' },
+    voidCannon:   { name:'مدفع الثقب الأسود', desc:'أقوى أسلحة المستوى 30+ بانفجار واسع.',     unlock:30, cost:1950, dmg:240, rate:3.4,  mag:22, reload:1.35, pellets:1, spread:0.01, spd:760, range:740, pierce:false, splash:115, col:'#e879f9' },
+  };
+
+  const SKILL_ORDER = ['invincibility','speedBoost','massiveExplosion','bulletStorm','frostNova','berserkRage'];
+  const SKILLS = {
+    invincibility:    { key:'Q', name:'درع الحصانة',   desc:'مناعة كاملة من الضرر مؤقتاً.',              cost:0,   cd:17, dur:5, col:'#38bdf8' },
+    speedBoost:       { key:'E', name:'اندفاع البرق',  desc:'سرعة حركة وتلقيم +65%.',                     cost:0,   cd:13, dur:6, col:'#facc15' },
+    massiveExplosion: { key:'F', name:'الانفجار الكاسح',desc:'تفجير جميع الزومبي المحيطين بك.',            cost:110, cd:18, dur:0, col:'#ef4444' },
+    bulletStorm:      { key:'Z', name:'عاصفة الرصاص',  desc:'24 قذيفة ثاقبة في 360 درجة حولك.',          cost:200, cd:16, dur:0, col:'#fb923c' },
+    frostNova:        { key:'X', name:'صدمة الجليد',   desc:'تجميد وإبطاء جميع الزومبي 80% مع ضرر جليدي.',cost:260, cd:20, dur:6, col:'#60a5fa' },
+    berserkRage:      { key:'C', name:'غضب النيران',   desc:'ضرر ×2.5 وسرعة إطلاق +50%.',                cost:340, cd:22, dur:7, col:'#e879f9' },
+  };
+
+  const BOSS_NAMES = ['جبار الأنقاض','سيد الجحيم الأسود','ملتهم الأرواح','إمبراطور الموتى','وحش الهاوية'];
+  const STORAGE_KEY = 'hemagame_single_save_v1';
+
+  // --- Audio Engine ---
+  let audioCtx = null, muted = false;
+  function tone(f1, f2, dur, type, vol) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(Math.max(25, f1), t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(25, f2), t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch {}
+  }
+
+  // --- Canvas & Arena Setup ---
+  const canvas = document.getElementById('arena');
+  const ctx = canvas.getContext('2d');
+  const ARENA = 1600;
+  const OBSTACLES = [
+    { x:440, y:440, w:110, h:40 }, { x:1160, y:440, w:110, h:40 },
+    { x:440, y:1160, w:110, h:40 }, { x:1160, y:1160, w:110, h:40 },
+    { x:280, y:800, w:60, h:140 }, { x:1320, y:800, w:60, h:140 },
+    { x:800, y:280, w:140, h:60 }, { x:800, y:1320, w:140, h:60 },
+  ];
+
+  // --- Game State ---
+  let phase = 'menu'; // menu, playing, paused, shop, gameover
+  let level = 1, kills = 0, coins = 120, score = 0, bestLevel = 1, bestScore = 0;
+  let shopTab = 'weapons', upgradeWeaponId = 'pistol';
+  let touchMode = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || innerWidth < 768;
+  let autoAim = true;
+
+  const player = { x:800, y:800, angle:0, hp:140, maxHp:140, sh:50, maxSh:50, r:18, flash:0 };
+  const stats = { hpLvl:0, spdLvl:0, shLvl:0, skLvl:0 };
+  let curWeapon = 'pistol', fireCd = 0, reloading = false, reloadT = 0, reloadDur = 1;
+  let weaponsState = {}, ammoMap = {}, skillsState = {};
+  let zombies = [], bullets = [], eBullets = [], loots = [], particles = [], shockwaves = [];
+  let spawnQueue = [], spawnT = 0, waveCd = 0, dropT = 13, shake = 0;
+  const cam = { x:800, y:800 };
+  const keys = {}, mouse = { x:innerWidth/2, y:innerHeight/2, down:false, moved:false };
+  const joy = { x:0, y:0, firing:false, id:null };
+
+  function loadSave() {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      bestLevel = d.bestLevel || 1; bestScore = d.bestScore || 0;
+      if (typeof d.coins === 'number' && d.coins > 120) coins = d.coins;
+    } catch {}
+  }
+  function saveState() {
+    if (level > bestLevel) bestLevel = level;
+    if (score > bestScore) bestScore = score;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ bestLevel, bestScore, coins })); } catch {}
+  }
+
+  function resetRun(keepCoins) {
+    const prev = coins;
+    level = 1; kills = 0; score = 0;
+    coins = keepCoins ? Math.max(120, prev) : 120;
+    stats.hpLvl = stats.spdLvl = stats.shLvl = stats.skLvl = 0;
+    player.maxHp = 140; player.hp = 140; player.maxSh = 50; player.sh = 50;
+    player.x = 800; player.y = 800; curWeapon = 'pistol';
+    reloading = false; fireCd = 0;
+    WEAPON_ORDER.forEach(id => {
+      weaponsState[id] = { owned: id === 'pistol', dmgLvl:0, rateLvl:0, magLvl:0 };
+      ammoMap[id] = WEAPONS[id].mag;
+    });
+    SKILL_ORDER.forEach(id => {
+      skillsState[id] = { owned: SKILLS[id].cost === 0, upg:0, cd:0, cdTot:SKILLS[id].cd, act:0 };
+    });
+    zombies = []; bullets = []; eBullets = []; loots = []; particles = []; shockwaves = [];
+    spawnQueue = []; waveCd = 0;
+  }
+
+  const wDmg = id => Math.round(WEAPONS[id].dmg * (1 + weaponsState[id].dmgLvl * 0.25));
+  const wRate = id => +(WEAPONS[id].rate * (1 + weaponsState[id].rateLvl * 0.14)).toFixed(2);
+  const wMag = id => Math.round(WEAPONS[id].mag * (1 + weaponsState[id].magLvl * 0.25));
+  const upgCost = (base, lvl) => Math.round(base * Math.pow(1.42, lvl));
+
+  function notify(text, color = '#38bdf8') {
+    const box = document.getElementById('notifications');
+    const el = document.createElement('div');
+    el.className = 'notif'; el.style.borderColor = color; el.style.color = color; el.textContent = text;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  function startLevel(lvl) {
+    level = lvl; spawnQueue = [];
+    const tier = Math.floor((lvl - 1) / 10);
+    WEAPON_ORDER.forEach(id => {
+      if (WEAPONS[id].unlock === lvl && !weaponsState[id].owned) {
+        notify(`سلاح جديد متاح في المتجر: ${WEAPONS[id].name}!`, '#fbbf24');
+      }
+    });
+    if (lvl % 10 === 0) {
+      spawnQueue.push('boss');
+      for (let i = 0; i < 5 + Math.floor(lvl * 0.5) + tier * 2; i++) spawnQueue.push(pickType(lvl));
+      tone(95, 40, 0.7, 'sawtooth', 0.28); shake = 14;
+      notify(`تحذير! ظهر ${BOSS_NAMES[(tier) % BOSS_NAMES.length]} (المستوى ${lvl})`, '#ef4444');
+    } else {
+      const cnt = 5 + Math.floor(lvl * 2.1) + tier * 3;
+      for (let i = 0; i < cnt; i++) spawnQueue.push(pickType(lvl));
+      notify(lvl > 1 && lvl % 10 === 1 ? `بدأت الحقبة ${tier + 1} — الصعوبة والمكافآت أعلى!` : `بدأ المستوى ${lvl}`, '#38bdf8');
+    }
+    spawnT = 0.4; syncUI();
+  }
+
+  function pickType(lvl) {
+    const r = Math.random();
+    if (lvl >= 8 && r < 0.14) return 'spitter';
+    if (lvl >= 6 && r < 0.30) return 'armored';
+    if (lvl >= 4 && r < 0.46) return 'boomer';
+    if (lvl >= 2 && r < 0.68) return 'runner';
+    return 'walker';
+  }
+
+  function spawnZombie(type) {
+    const a = Math.random() * Math.PI * 2, d = 560 + Math.random() * 140;
+    const x = Math.max(40, Math.min(ARENA - 40, player.x + Math.cos(a) * d));
+    const y = Math.max(40, Math.min(ARENA - 40, player.y + Math.sin(a) * d));
+    const tier = Math.floor((level - 1) / 10);
+    const tierBoost = 1 + tier * 0.42;
+    const scale = (1 + (level - 1) * 0.14) * tierBoost;
+    const spdScale = 1 + Math.min(0.85, (level - 1) * 0.022 + tier * 0.08);
+    const cfg = {
+      walker:  { hp:42,   spd:74,  dmg:6,  r:18, coin:12, sc:25,  col:'#4ade80' },
+      runner:  { hp:34,   spd:124, dmg:6,  r:16, coin:15, sc:35,  col:'#f87171' },
+      boomer:  { hp:88,   spd:66,  dmg:9,  r:23, coin:22, sc:60,  col:'#a3e635' },
+      armored: { hp:145,  spd:62,  dmg:11, r:22, coin:28, sc:85,  col:'#94a3b8' },
+      spitter: { hp:60,   spd:74,  dmg:9,  r:18, coin:24, sc:70,  col:'#c084fc' },
+      boss:    { hp:1150 * Math.pow(1.75, Math.max(0, Math.floor(level/10)-1)), spd:82 + tier*10, dmg:18 + tier*9, r:44, coin:280*(tier+1), sc:1200*(tier+1), col:'#ef4444' },
+    }[type];
+    const maxHp = type === 'boss' ? Math.round(cfg.hp) : Math.round(cfg.hp * scale);
+    zombies.push({
+      id: Math.random(), type, x, y, hp:maxHp, maxHp,
+      spd: type === 'boss' ? cfg.spd : cfg.spd * spdScale,
+      dmg: type === 'boss' ? cfg.dmg : Math.round(cfg.dmg * (1 + (level-1)*0.08 + tier*0.2)),
+      r: cfg.r, coin: Math.round(cfg.coin * (1 + tier * 0.35)), sc: cfg.sc, col: cfg.col,
+      atkCd: 0.5, spCd: 3.5, flash: 0, slamT: 0
+    });
+  }
+
+  function spawnParticles(x, y, col, n, spd = 160) {
+    for (let i = 0; i < n && particles.length < 180; i++) {
+      const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * spd;
+      particles.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:0.35, max:0.35, col, sz:3+Math.random()*4 });
+    }
+  }
+
+  function explodeAt(cx, cy, rad, dmg, col, hurtPlayer = false) {
+    shockwaves.push({ x:cx, y:cy, rad, life:0.35, max:0.35, col });
+    spawnParticles(cx, cy, col, 22, 260);
+    shake = Math.max(shake, rad > 140 ? 15 : 6);
+    tone(120, 32, 0.35, 'sawtooth', 0.25);
+    for (let i = zombies.length - 1; i >= 0; i--) {
+      const z = zombies[i], d = Math.hypot(z.x - cx, z.y - cy);
+      if (d <= rad + z.r) hitZombie(z, dmg * Math.max(0.5, 1 - d / (rad + z.r + 30)), z.x - cx, z.y - cy, col);
+    }
+    if (hurtPlayer && Math.hypot(player.x - cx, player.y - cy) <= rad) hurtPlayerFn(10);
+  }
+
+  function hitZombie(z, dmg, px, py, col) {
+    z.hp -= dmg; z.flash = 0.09;
+    const m = Math.hypot(px, py) || 1, kb = z.type === 'boss' ? 2 : 9;
+    z.x += (px / m) * kb; z.y += (py / m) * kb;
+    spawnParticles(z.x, z.y, col, 4, 130);
+    if (z.hp <= 0) {
+      const idx = zombies.indexOf(z); if (idx === -1) return;
+      zombies.splice(idx, 1); kills++; coins += z.coin; score += z.sc;
+      spawnParticles(z.x, z.y, z.col, z.type === 'boss' ? 28 : 10, 220);
+      if (z.type === 'boomer') explodeAt(z.x, z.y, 95, 55 + level * 5, '#84cc16', true);
+      if (z.type === 'boss') {
+        notify(`تم القضاء على زعيم المستوى ${level}!`, '#10b981');
+        loots.push({ x:z.x-24, y:z.y, kind:'coins', t:24 }, { x:z.x+24, y:z.y, kind:'health', t:24 });
+      } else if (Math.random() < 0.30) {
+        const pool = ['coins','ammo','health','skill'];
+        loots.push({ x:z.x, y:z.y, kind: pool[Math.floor(Math.random()*pool.length)], t:22 });
+      }
+    }
+  }
+
+  function hurtPlayerFn(amt) {
+    if (phase !== 'playing' || skillsState.invincibility.act > 0) return;
+    let rem = amt;
+    if (player.sh > 0) { const ab = Math.min(player.sh, rem); player.sh -= ab; rem -= ab; }
+    if (rem > 0) {
+      player.hp = Math.max(0, player.hp - rem); player.flash = 0.4; shake = Math.max(shake, 8);
+      tone(150, 55, 0.2, 'sawtooth', 0.22);
+    }
+    if (player.hp <= 0) {
+      phase = 'gameover'; saveState(); syncUI();
+    }
+  }
+
+  function resolveObs(x, y, r) {
+    x = Math.max(r + 12, Math.min(ARENA - r - 12, x));
+    y = Math.max(r + 12, Math.min(ARENA - r - 12, y));
+    for (const o of OBSTACLES) {
+      const cx = Math.max(o.x - o.w/2, Math.min(o.x + o.w/2, x));
+      const cy = Math.max(o.y - o.h/2, Math.min(o.y + o.h/2, y));
+      const dx = x - cx, dy = y - cy, d2 = dx*dx + dy*dy;
+      if (d2 < r*r) {
+        const d = Math.sqrt(d2) || 0.001;
+        x += (dx / d) * (r - d); y += (dy / d) * (r - d);
+      }
+    }
+    return { x, y };
+  }
+
+  function fireWeapon() {
+    const def = WEAPONS[curWeapon];
+    if (ammoMap[curWeapon] <= 0) { startReload(); return; }
+    ammoMap[curWeapon]--;
+    const berserk = skillsState.berserkRage.act > 0;
+    fireCd = 1 / (wRate(curWeapon) * (berserk ? 1.5 : 1));
+    const dmg = wDmg(curWeapon) * (berserk ? 2.5 : 1);
+    for (let i = 0; i < def.pellets; i++) {
+      const a = player.angle + (Math.random() - 0.5) * def.spread;
+      bullets.push({
+        x: player.x + Math.cos(player.angle)*22, y: player.y + Math.sin(player.angle)*22,
+        vx: Math.cos(a)*def.spd, vy: Math.sin(a)*def.spd, dmg, life: def.range / def.spd,
+        pierce: def.pierce, splash: def.splash, col: def.col, hits: new Set()
+      });
+    }
+    tone(curWeapon === 'laser' ? 1100 : 240, 75, 0.08, 'triangle', 0.14);
+    if (ammoMap[curWeapon] <= 0) startReload();
+  }
+
+  function startReload() {
+    if (reloading || ammoMap[curWeapon] >= wMag(curWeapon)) return;
+    reloading = true;
+    reloadDur = WEAPONS[curWeapon].reload * (skillsState.speedBoost.act > 0 ? 0.55 : 1);
+    reloadT = reloadDur;
+    tone(420, 680, 0.1, 'sine', 0.1);
+  }
+
+  function activateSkill(id) {
+    if (phase !== 'playing') return;
+    const sk = skillsState[id], def = SKILLS[id];
+    if (!sk.owned || sk.cd > 0) return;
+    const mastery = stats.skLvl + sk.upg;
+    const cdFactor = Math.max(0.4, 1 - mastery * 0.065);
+    sk.cdTot = def.cd * cdFactor; sk.cd = sk.cdTot;
+    if (def.dur > 0) sk.act = def.dur + mastery * 0.7;
+    if (id === 'invincibility') { tone(350, 700, 0.25, 'sine', 0.18); notify('تفعيل درع الحصانة الكاملة!', '#38bdf8'); }
+    else if (id === 'speedBoost') { tone(280, 980, 0.22, 'sawtooth', 0.16); notify('تفعيل اندفاع البرق!', '#facc15'); }
+    else if (id === 'massiveExplosion') { explodeAt(player.x, player.y, 260 + mastery*16, 280 + level*30 + mastery*85, '#ef4444'); notify('انفجار كاسح!', '#ef4444'); }
+    else if (id === 'bulletStorm') {
+      const cnt = 24 + sk.upg * 4;
+      for (let i = 0; i < cnt; i++) {
+        const a = (i / cnt) * Math.PI * 2;
+        bullets.push({ x:player.x, y:player.y, vx:Math.cos(a)*760, vy:Math.sin(a)*760, dmg:95+level*12+mastery*26, life:0.75, pierce:true, splash:0, col:'#fb923c', hits:new Set() });
+      }
+      tone(360, 760, 0.25, 'sawtooth', 0.18); notify('عاصفة الرصاص!', '#fb923c');
+    } else if (id === 'frostNova') {
+      shockwaves.push({ x:player.x, y:player.y, rad:420, life:0.45, max:0.45, col:'#60a5fa' });
+      for (let i = zombies.length - 1; i >= 0; i--) hitZombie(zombies[i], 90 + level*10 + mastery*25, 0, 0, '#60a5fa');
+      tone(1000, 400, 0.35, 'sine', 0.2); notify('صدمة الجليد!', '#60a5fa');
+    } else if (id === 'berserkRage') {
+      tone(180, 560, 0.3, 'sawtooth', 0.2); notify('غضب النيران: ضرر ×2.5!', '#e879f9');
+    }
+    syncUI();
+  }
+
+  // --- Main Loop ---
+  let lastT = performance.now(), uiTimer = 0;
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(innerWidth * dpr); canvas.height = Math.floor(innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', resize); resize();
+
+  function update(dt) {
+    if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
+    if (shake > 0) shake = Math.max(0, shake - dt * 28);
+
+    SKILL_ORDER.forEach(id => {
+      const sk = skillsState[id];
+      if (sk.cd > 0) sk.cd = Math.max(0, sk.cd - dt);
+      if (sk.act > 0) sk.act = Math.max(0, sk.act - dt);
+    });
+
+    let mx = joy.x, my = joy.y;
+    if (keys.KeyW || keys.ArrowUp) my -= 1;
+    if (keys.KeyS || keys.ArrowDown) my += 1;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+    if (keys.KeyD || keys.ArrowRight) mx += 1;
+    const mLen = Math.hypot(mx, my);
+    if (mLen > 1) { mx /= mLen; my /= mLen; }
+
+    const spd = (220 + stats.spdLvl * 20) * (skillsState.speedBoost.act > 0 ? 1.65 : 1);
+    if (mLen > 0.05) {
+      const res = resolveObs(player.x + mx * spd * dt, player.y + my * spd * dt, player.r);
+      player.x = res.x; player.y = res.y;
+    }
+
+    if (joy.firing && autoAim && zombies.length > 0) {
+      let best = zombies[0], bd = Infinity;
+      for (const z of zombies) { const d = (z.x-player.x)**2 + (z.y-player.y)**2; if (d < bd) { bd = d; best = z; } }
+      player.angle = Math.atan2(best.y - player.y, best.x - player.x);
+    } else if (mouse.moved) {
+      const wx = cam.x - innerWidth/2 + mouse.x, wy = cam.y - innerHeight/2 + mouse.y;
+      player.angle = Math.atan2(wy - player.y, wx - player.x);
+    } else if (mLen > 0.1) {
+      player.angle = Math.atan2(my, mx);
+    }
+
+    if (reloading) {
+      reloadT -= dt;
+      if (reloadT <= 0) { reloading = false; ammoMap[curWeapon] = wMag(curWeapon); }
+    }
+    if (fireCd > 0) fireCd -= dt;
+    if ((mouse.down || joy.firing) && !reloading && fireCd <= 0) fireWeapon();
+
+    // Waves
+    if (spawnQueue.length > 0) {
+      spawnT -= dt;
+      if (spawnT <= 0 && zombies.length < 24) { spawnZombie(spawnQueue.shift()); spawnT = Math.max(0.45, 1.25 - level * 0.02); }
+    } else if (zombies.length === 0) {
+      if (waveCd <= 0) {
+        const bonus = 55 + level * 20; coins += bonus; score += 150 * level;
+        player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.4));
+        player.sh = player.maxSh; ammoMap[curWeapon] = wMag(curWeapon); reloading = false;
+        waveCd = 4.0; tone(523, 1046, 0.3, 'triangle', 0.16); saveState();
+        notify(`اكتمل المستوى ${level}! (+${bonus} عملة)`, '#10b981');
+      } else {
+        waveCd -= dt;
+        if (waveCd <= 0) { waveCd = 0; startLevel(level + 1); }
+      }
+    }
+
+    dropT -= dt;
+    if (dropT <= 0 && loots.length < 8) {
+      dropT = 14;
+      const pool = ['ammo','health','coins','skill'];
+      loots.push({ x: 180 + Math.random()*(ARENA-360), y: 180 + Math.random()*(ARENA-360), kind: pool[Math.floor(Math.random()*pool.length)], t:24 });
+    }
+
+    // Bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i]; b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      let rem = b.life <= 0 || b.x < 0 || b.x > ARENA || b.y < 0 || b.y > ARENA;
+      if (!rem) {
+        for (const o of OBSTACLES) if (Math.abs(b.x-o.x)<o.w/2 && Math.abs(b.y-o.y)<o.h/2) { rem = true; break; }
+      }
+      if (!rem) {
+        for (let zi = zombies.length - 1; zi >= 0; zi--) {
+          const z = zombies[zi]; if (b.hits.has(z.id)) continue;
+          if (Math.hypot(b.x - z.x, b.y - z.y) <= z.r + 6) {
+            b.hits.add(z.id);
+            if (b.splash > 0) { explodeAt(b.x, b.y, b.splash, b.dmg, b.col); rem = true; break; }
+            hitZombie(z, b.dmg, b.vx, b.vy, b.col);
+            if (!b.pierce) { rem = true; break; }
+          }
+        }
+      }
+      if (rem) bullets.splice(i, 1);
+    }
+
+    // Enemy Projectiles
+    for (let i = eBullets.length - 1; i >= 0; i--) {
+      const b = eBullets[i]; b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      let rem = b.life <= 0;
+      if (!rem && Math.hypot(b.x - player.x, b.y - player.y) <= player.r + 6) { hurtPlayerFn(b.dmg); rem = true; }
+      if (rem) eBullets.splice(i, 1);
+    }
+
+    // Zombies
+    const frost = skillsState.frostNova.act > 0 ? 0.2 : 1;
+    for (const z of zombies) {
+      if (z.flash > 0) z.flash -= dt;
+      const dx = player.x - z.x, dy = player.y - z.y, dist = Math.hypot(dx, dy) || 1;
+      if (z.type === 'spitter') {
+        z.spCd -= dt * frost;
+        if (dist < 380 && dist > 140 && z.spCd <= 0) {
+          z.spCd = 3.4;
+          eBullets.push({ x:z.x, y:z.y, vx:(dx/dist)*300, vy:(dy/dist)*300, dmg:z.dmg, life:2.6 });
+        }
+      } else if (z.type === 'boss') {
+        if (z.slamT > 0) {
+          z.slamT -= dt;
+          if (z.slamT <= 0) {
+            shockwaves.push({ x:z.x, y:z.y, rad:190, life:0.35, max:0.35, col:'#ef4444' });
+            if (dist <= 190) hurtPlayerFn(z.dmg * 1.4);
+          }
+        } else {
+          z.spCd -= dt * frost;
+          if (z.spCd <= 0) {
+            z.spCd = 4.0;
+            if (dist < 185) z.slamT = 1.1;
+            else {
+              const ba = Math.atan2(dy, dx), cnt = 8 + Math.floor(level / 10) * 2;
+              for (let k = 0; k < cnt; k++) {
+                const a = ba + (k/cnt - 0.5) * Math.PI * 1.2;
+                eBullets.push({ x:z.x, y:z.y, vx:Math.cos(a)*320, vy:Math.sin(a)*320, dmg:z.dmg*0.8, life:2.8 });
+              }
+            }
+          }
+        }
+      }
+      if (z.slamT <= 0 && dist > (z.type === 'spitter' ? 200 : z.r + player.r - 2)) {
+        const res = resolveObs(z.x + (dx/dist)*z.spd*frost*dt, z.y + (dy/dist)*z.spd*frost*dt, z.r);
+        z.x = res.x; z.y = res.y;
+      }
+      if (z.atkCd > 0) z.atkCd -= dt;
+      if (dist <= z.r + player.r + 4 && z.atkCd <= 0) { z.atkCd = 1.0; hurtPlayerFn(z.dmg); }
+    }
+
+    // Loot
+    for (let i = loots.length - 1; i >= 0; i--) {
+      const l = loots[i]; l.t -= dt;
+      if (Math.hypot(l.x - player.x, l.y - player.y) <= 32) {
+        if (l.kind === 'coins') { const a = 25 + level * 6; coins += a; notify(`+${a} عملة`, '#fbbf24'); }
+        else if (l.kind === 'ammo') { ammoMap[curWeapon] = wMag(curWeapon); reloading = false; notify('تعبئة الذخيرة!', '#38bdf8'); }
+        else if (l.kind === 'health') { player.hp = Math.min(player.maxHp, player.hp + 45); player.sh = Math.min(player.maxSh, player.sh + 15); notify('علاج فوري!', '#10b981'); }
+        else { SKILL_ORDER.forEach(s => skillsState[s].cd = Math.max(0, skillsState[s].cd - 6)); notify('شحنة مهارات!', '#38bdf8'); }
+        tone(880, 1320, 0.12, 'sine', 0.14); loots.splice(i, 1);
+      } else if (l.t <= 0) loots.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      shockwaves[i].life -= dt; if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
+    }
+
+    cam.x += (player.x - cam.x) * Math.min(1, dt * 8);
+    cam.y += (player.y - cam.y) * Math.min(1, dt * 8);
+    uiTimer -= dt;
+    if (uiTimer <= 0) { uiTimer = 0.08; syncUI(); }
+  }
+
+  function render() {
+    ctx.fillStyle = '#090b10'; ctx.fillRect(0, 0, innerWidth, innerHeight);
+    ctx.save();
+    const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+    ctx.translate(innerWidth / 2 - cam.x + sx, innerHeight / 2 - cam.y + sy);
+
+    // Arena Floor & Grid
+    ctx.fillStyle = '#151922'; ctx.fillRect(0, 0, ARENA, ARENA);
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+    for (let i = 0; i <= ARENA; i += 80) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, ARENA); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(ARENA, i); ctx.stroke();
+    }
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, ARENA - 8, ARENA - 8);
+
+    // Obstacles (with 2.5D depth shadow)
+    for (const o of OBSTACLES) {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(o.x - o.w/2 + 8, o.y - o.h/2 + 10, o.w, o.h);
+      ctx.fillStyle = '#334155'; ctx.fillRect(o.x - o.w/2, o.y - o.h/2, o.w, o.h);
+      ctx.fillStyle = '#475569'; ctx.fillRect(o.x - o.w/2, o.y - o.h/2, o.w, 8);
+    }
+
+    // Shockwaves
+    for (const sw of shockwaves) {
+      const p = 1 - sw.life / sw.max;
+      ctx.strokeStyle = sw.col; ctx.globalAlpha = 1 - p; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, p * sw.rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Loot
+    for (const l of loots) {
+      const c = l.kind === 'coins' ? '#facc15' : l.kind === 'health' ? '#10b981' : l.kind === 'ammo' ? '#f59e0b' : '#38bdf8';
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(l.x, l.y+10, 14, 8, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = c; ctx.fillRect(l.x - 10, l.y - 10, 20, 20);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(l.x - 10, l.y - 10, 20, 20);
+    }
+
+    // Zombies
+    for (const z of zombies) {
+      if (z.type === 'boss' && z.slamT > 0) {
+        ctx.strokeStyle = 'rgba(239,68,68,0.65)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(z.x, z.y, 190, 0, Math.PI*2); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(z.x, z.y + z.r*0.65, z.r, z.r*0.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = z.flash > 0 ? '#ffffff' : z.col;
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#090b10'; ctx.lineWidth = 2.5; ctx.stroke();
+      if (z.type !== 'boss' && z.hp < z.maxHp) {
+        ctx.fillStyle = '#18181b'; ctx.fillRect(z.x - 18, z.y - z.r - 10, 36, 5);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(z.x - 18, z.y - z.r - 10, 36 * Math.max(0, z.hp/z.maxHp), 5);
+      }
+    }
+
+    // Player
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(player.x, player.y+14, 18, 9, 0, 0, Math.PI*2); ctx.fill();
+    if (skillsState.invincibility.act > 0) {
+      ctx.strokeStyle = '#38bdf8'; ctx.fillStyle = 'rgba(56,189,248,0.18)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(player.x, player.y, 32, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
+    ctx.fillStyle = player.flash > 0 ? '#ef4444' : '#334155';
+    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = WEAPONS[curWeapon].col; ctx.fillRect(10, -4, 18, 8);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(6, -6, 6, 12);
+    ctx.restore();
+
+    // Projectiles & Particles
+    for (const b of bullets) { ctx.fillStyle = b.col; ctx.beginPath(); ctx.arc(b.x, b.y, b.splash ? 6 : 4, 0, Math.PI*2); ctx.fill(); }
+    for (const b of eBullets) { ctx.fillStyle = '#d946ef'; ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI*2); ctx.fill(); }
+    for (const p of particles) { ctx.globalAlpha = p.life / p.max; ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, p.sz, p.sz); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now;
+    if (phase === 'playing') update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // --- UI Synchronization ---
+  function syncUI() {
+    const $ = id => document.getElementById(id);
+    $('hud').classList.toggle('hidden', phase === 'menu');
+    $('menu-overlay').classList.toggle('hidden', phase !== 'menu');
+    $('pause-overlay').classList.toggle('hidden', phase !== 'paused');
+    $('gameover-overlay').classList.toggle('hidden', phase !== 'gameover');
+    $('shop-overlay').classList.toggle('hidden', phase !== 'shop');
+    $('mobile-controls').style.display = (phase === 'playing' && touchMode) ? 'flex' : 'none';
+
+    $('menu-records').textContent = `أفضل مستوى: ${bestLevel} · أعلى نقاط: ${bestScore} · عملاتك: ${coins}`;
+    $('hud-hp').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    $('hud-hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+    $('hud-sh').textContent = `${Math.ceil(player.sh)} / ${player.maxSh}`;
+    $('hud-sh-bar').style.width = `${(player.sh / player.maxSh) * 100}%`;
+    $('hud-coins').textContent = `العملات: ${coins}`;
+    $('hud-kills').textContent = `القتلى: ${kills}`;
+    $('hud-era').textContent = `المستوى · الحقبة ${Math.floor((level-1)/10)+1}`;
+    $('hud-level').textContent = level;
+    $('hud-rem').textContent = zombies.length + spawnQueue.length;
+    $('hud-diff').textContent = `×${(1 + Math.floor((level-1)/10)*0.42).toFixed(2)}`;
+    $('hud-weapon-name').textContent = WEAPONS[curWeapon].name;
+    $('hud-weapon-name').style.color = WEAPONS[curWeapon].col;
+    $('hud-ammo').textContent = reloading ? 'تلقيم...' : `${ammoMap[curWeapon]} / ${wMag(curWeapon)}`;
+
+    const boss = zombies.find(z => z.type === 'boss');
+    $('boss-bar').style.display = boss ? 'block' : 'none';
+    if (boss) {
+      $('boss-name').textContent = `${BOSS_NAMES[(Math.floor(level/10)-1) % BOSS_NAMES.length]} (المستوى ${level})`;
+      $('boss-hp-text').textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+      $('boss-hp-fill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+    }
+
+    $('wave-banner').style.display = waveCd > 0 ? 'flex' : 'none';
+    if (waveCd > 0) $('wave-msg').textContent = `اكتمل المستوى ${level} · عملاتك: ${coins} · التالي خلال ${Math.ceil(waveCd)}ث`;
+
+    // Skills bar
+    const sBar = $('skills-bar'); sBar.innerHTML = '';
+    SKILL_ORDER.forEach(id => {
+      const sk = skillsState[id], def = SKILLS[id];
+      if (!sk.owned) return;
+      const b = document.createElement('button');
+      b.className = 'skill-btn'; b.disabled = sk.cd > 0;
+      const label = sk.act > 0 ? `${sk.act.toFixed(1)}ث` : sk.cd > 0 ? `${Math.ceil(sk.cd)}ث` : `[${def.key}]`;
+      b.innerHTML = `${sk.cd > 0 ? `<div class="skill-cd" style="height:${(sk.cd/sk.cdTot)*100}%"></div>` : ''}
+        <div style="display:flex;justify-content:space-between;width:100%;position:relative;z-index:1;">
+          <strong style="color:${def.col}">${def.name}</strong><span>${label}</span>
+        </div>`;
+      b.onclick = () => activateSkill(id);
+      sBar.appendChild(b);
+    });
+
+    // Weapon switcher
+    const wList = $('weapon-switcher'); wList.innerHTML = '';
+    WEAPON_ORDER.forEach((id, i) => {
+      if (!weaponsState[id].owned) return;
+      const b = document.createElement('button');
+      b.className = 'weapon-chip ' + (id === curWeapon ? 'btn-primary' : '');
+      b.textContent = `${i === 9 ? 0 : i + 1}. ${WEAPONS[id].name.split(' ')[0]}`;
+      b.onclick = () => { curWeapon = id; reloading = false; syncUI(); };
+      wList.appendChild(b);
+    });
+
+    $('pause-stats').textContent = `المستوى ${level} · القتلى ${kills} · العملات ${coins}`;
+    $('go-summary').textContent = `بلغت المستوى ${level} وحققت ${score} نقطة.`;
+    $('btn-retry-lvl').textContent = `إعادة المستوى ${level} (مع عملاتك: ${coins} وأسلحتك)`;
+    $('btn-restart-keep').textContent = `البدء من المستوى 1 (مع الاحتفاظ بـ ${coins} عملة)`;
+    if (phase === 'shop') renderShop();
+  }
+
+  function renderShop() {
+    document.getElementById('shop-coins').textContent = `${coins} عملة`;
+    document.getElementById('shop-sub').textContent = `المستوى الحالي: ${level}`;
+    document.getElementById('btn-heal').disabled = (player.hp >= player.maxHp && player.sh >= player.maxSh) || coins < 45;
+    document.querySelectorAll('.tabs button').forEach(b => b.className = b.dataset.tab === shopTab ? 'btn-primary' : '');
+    const body = document.getElementById('shop-body'); body.innerHTML = '';
+
+    if (shopTab === 'weapons') {
+      const g = document.createElement('div'); g.className = 'grid-2';
+      WEAPON_ORDER.forEach(id => {
+        const d = WEAPONS[id], st = weaponsState[id], unlocked = level >= d.unlock || st.owned, eq = curWeapon === id;
+        const card = document.createElement('div'); card.className = 'mini-card';
+        card.innerHTML = `<div><div style="display:flex;justify-content:space-between;"><strong style="color:${d.col}">${d.name}</strong>
+          <span style="font-size:12px;color:${st.owned ? '#34d399' : unlocked ? '#fbbf24' : '#f87171'}">${st.owned ? (eq?'مجهّز':'مملوك') : unlocked ? d.cost+' عملة' : 'يفتح م'+d.unlock}</span></div>
+          <p style="margin:6px 0;font-size:12px;color:#d4d4d8;">${d.desc}</p>
+          <div style="font-size:11px;color:var(--muted);">ضرر:${wDmg(id)} · سرعة:${wRate(id)}/ث · مخزن:${wMag(id)}</div></div>`;
+        const btn = document.createElement('button');
+        btn.style.padding = '10px';
+        if (eq) { btn.textContent = 'قيد الاستخدام'; btn.disabled = true; }
+        else if (st.owned) { btn.textContent = 'تجهيز السلاح'; btn.onclick = () => { curWeapon = id; reloading = false; syncUI(); }; }
+        else if (!unlocked) { btn.textContent = `مغلق — يُفتح بالمستوى ${d.unlock}`; btn.disabled = true; }
+        else {
+          btn.className = 'btn-primary'; btn.textContent = `شراء (${d.cost} عملة)`; btn.disabled = coins < d.cost;
+          btn.onclick = () => { coins -= d.cost; st.owned = true; curWeapon = id; ammoMap[id] = wMag(id); saveState(); tone(620, 1200, 0.15, 'sine', 0.15); syncUI(); };
+        }
+        card.appendChild(btn); g.appendChild(card);
+      });
+      body.appendChild(g);
+    } else if (shopTab === 'upgrades') {
+      const sel = document.createElement('div'); sel.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;';
+      if (!weaponsState[upgradeWeaponId].owned) upgradeWeaponId = curWeapon;
+      WEAPON_ORDER.filter(id => weaponsState[id].owned).forEach(id => {
+        const b = document.createElement('button'); b.style.padding = '7px 12px'; b.style.fontSize = '12px';
+        b.className = id === upgradeWeaponId ? 'btn-primary' : ''; b.textContent = WEAPONS[id].name;
+        b.onclick = () => { upgradeWeaponId = id; renderShop(); };
+        sel.appendChild(b);
+      });
+      body.appendChild(sel);
+      const st = weaponsState[upgradeWeaponId], g = document.createElement('div'); g.className = 'grid-3';
+      [['dmgLvl','قوة الضرر (+25%)',60,wDmg(upgradeWeaponId)],['rateLvl','سرعة الإطلاق (+14%)',65,wRate(upgradeWeaponId)+'/ث'],['magLvl','سعة المخزن (+25%)',55,wMag(upgradeWeaponId)+' طلقة']].forEach(([k,t,base,val]) => {
+        const c = upgCost(base, st[k]), card = document.createElement('div'); card.className = 'mini-card';
+        card.innerHTML = `<div><strong>${t}</strong><div style="font-size:12px;color:var(--muted);margin:4px 0;">المستوى ${st[k]} / 10 · الحالي: ${val}</div></div>`;
+        const b = document.createElement('button'); b.className = 'btn-primary'; b.style.padding = '10px';
+        b.textContent = st[k] >= 10 ? 'الحد الأقصى' : `تطوير (${c} عملة)`; b.disabled = st[k] >= 10 || coins < c;
+        b.onclick = () => { coins -= c; st[k]++; if (k==='magLvl') ammoMap[upgradeWeaponId]=wMag(upgradeWeaponId); saveState(); tone(620,1200,0.12,'sine',0.14); syncUI(); };
+        card.appendChild(b); g.appendChild(card);
+      });
+      body.appendChild(g);
+    } else if (shopTab === 'skills') {
+      const g = document.createElement('div'); g.className = 'grid-3';
+      SKILL_ORDER.forEach(id => {
+        const d = SKILLS[id], sk = skillsState[id], c = sk.owned ? upgCost(100, sk.upg) : d.cost;
+        const card = document.createElement('div'); card.className = 'mini-card';
+        card.innerHTML = `<div><strong style="color:${d.col}">${d.name} [${d.key}]</strong><p style="font-size:12px;color:#d4d4d8;margin:6px 0;">${d.desc}</p>
+          <div style="font-size:11px;color:${sk.owned?'#34d399':'#fbbf24'}">${sk.owned ? `مُضافة · التطوير ${sk.upg}/5` : `السعر: ${d.cost} عملة`}</div></div>`;
+        const b = document.createElement('button'); b.style.padding = '10px'; b.className = sk.owned ? 'btn-primary' : 'btn-sky';
+        const max = sk.owned && sk.upg >= 5;
+        b.textContent = max ? 'أقصى مستوى' : sk.owned ? `تطوير (${c} عملة)` : `شراء وإضافة (${c} عملة)`;
+        b.disabled = max || coins < c;
+        b.onclick = () => { coins -= c; if (!sk.owned) sk.owned = true; else sk.upg++; saveState(); tone(620,1200,0.14,'sine',0.15); syncUI(); };
+        card.appendChild(b); g.appendChild(card);
+      });
+      body.appendChild(g);
+    } else {
+      const g = document.createElement('div'); g.className = 'grid-2';
+      [['hpLvl','الصحة القصوى (+35)',75,player.maxHp],['spdLvl','سرعة الحركة',80,'م'+stats.spdLvl],['shLvl','الدرع الواقي (+25)',85,player.maxSh],['skLvl','إتقان المهارات',95,'م'+stats.skLvl]].forEach(([k,t,base,val]) => {
+        const c = upgCost(base, stats[k]), card = document.createElement('div'); card.className = 'mini-card';
+        card.innerHTML = `<div><strong>${t}</strong><div style="font-size:12px;color:var(--muted);margin:4px 0;">المستوى ${stats[k]} / 10 · الحالي: ${val}</div></div>`;
+        const b = document.createElement('button'); b.className = 'btn-primary'; b.style.padding = '10px';
+        b.textContent = stats[k] >= 10 ? 'الحد الأقصى' : `ترقية (${c} عملة)`; b.disabled = stats[k] >= 10 || coins < c;
+        b.onclick = () => {
+          coins -= c; stats[k]++;
+          if (k==='hpLvl'){ player.maxHp+=35; player.hp+=35; }
+          if (k==='shLvl'){ player.maxSh+=25; player.sh+=25; }
+          saveState(); tone(620,1200,0.12,'sine',0.14); syncUI();
+        };
+        card.appendChild(b); g.appendChild(card);
+      });
+      body.appendChild(g);
+    }
+  }
+
+  // --- Events & Controls ---
+  async function toggleFS() {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        if (screen.orientation?.lock) await screen.orientation.lock('landscape').catch(() => {});
+      } else await document.exitFullscreen();
+    } catch {}
+  }
+
+  addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (phase === 'playing') {
+      if (e.code === 'KeyR') startReload();
+      else if (e.code === 'KeyB') { phase = 'shop'; mouse.down = false; syncUI(); }
+      else if (e.code === 'Escape' || e.code === 'KeyP') { phase = 'paused'; mouse.down = false; syncUI(); }
+      else if (e.code === 'KeyQ') activateSkill('invincibility');
+      else if (e.code === 'KeyE') activateSkill('speedBoost');
+      else if (e.code === 'KeyF') activateSkill('massiveExplosion');
+      else if (e.code === 'KeyZ') activateSkill('bulletStorm');
+      else if (e.code === 'KeyX') activateSkill('frostNova');
+      else if (e.code === 'KeyC') activateSkill('berserkRage');
+      else if (e.code.startsWith('Digit')) {
+        const idx = e.code === 'Digit0' ? 9 : (+e.code.slice(5) - 1);
+        const id = WEAPON_ORDER[idx];
+        if (id && weaponsState[id]?.owned) { curWeapon = id; reloading = false; syncUI(); }
+      }
+    } else if (phase === 'shop' && (e.code === 'Escape' || e.code === 'KeyB')) { phase = 'playing'; syncUI(); }
+    else if (phase === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) { phase = 'playing'; syncUI(); }
+  });
+  addEventListener('keyup', e => keys[e.code] = false);
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' && phase === 'playing') { mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; } });
+  addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = true; } });
+  addEventListener('pointerup', e => { if (e.pointerType !== 'touch') mouse.down = false; });
+
+  // Touch Joystick & Fire
+  const jBase = document.getElementById('joy-base'), jKnob = document.getElementById('joy-knob');
+  function updateJoy(cx, cy) {
+    const r = jBase.getBoundingClientRect(), dx = cx - (r.left + r.width/2), dy = cy - (r.top + r.height/2);
+    const d = Math.hypot(dx, dy), max = 38, cl = Math.min(d, max), a = Math.atan2(dy, dx);
+    jKnob.style.transform = `translate(${Math.cos(a)*cl}px, ${Math.sin(a)*cl}px)`;
+    joy.x = (Math.cos(a)*cl) / max; joy.y = (Math.sin(a)*cl) / max;
+  }
+  jBase.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (joy.id === null && t) { joy.id = t.identifier; updateJoy(t.clientX, t.clientY); } }, { passive:true });
+  jBase.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === joy.id) updateJoy(t.clientX, t.clientY); }, { passive:true });
+  const endJoy = e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; jKnob.style.transform = ''; } };
+  jBase.addEventListener('touchend', endJoy); jBase.addEventListener('touchcancel', endJoy);
+
+  const btnFire = document.getElementById('btn-fire');
+  btnFire.addEventListener('touchstart', e => { e.preventDefault(); joy.firing = true; });
+  btnFire.addEventListener('touchend', e => { e.preventDefault(); joy.firing = false; });
+  btnFire.addEventListener('touchcancel', () => joy.firing = false);
+
+  // Buttons Wiring
+  document.getElementById('btn-start').onclick = () => { resetRun(true); phase = 'playing'; startLevel(1); };
+  document.getElementById('btn-shop').onclick = () => { phase = 'shop'; syncUI(); };
+  document.getElementById('btn-pause').onclick = () => { phase = 'paused'; syncUI(); };
+  document.getElementById('btn-resume').onclick = () => { phase = 'playing'; syncUI(); };
+  document.getElementById('btn-pause-shop').onclick = () => { phase = 'shop'; syncUI(); };
+  document.getElementById('btn-close-shop').onclick = () => { phase = 'playing'; syncUI(); };
+  document.getElementById('btn-reload').onclick = startReload;
+  document.getElementById('btn-mob-reload').onclick = startReload;
+  document.getElementById('btn-next-now').onclick = () => { if (waveCd > 0) waveCd = 0.02; };
+  document.getElementById('btn-wave-shop').onclick = () => { phase = 'shop'; syncUI(); };
+  document.getElementById('btn-fullscreen').onclick = toggleFS;
+  document.getElementById('btn-menu-fs').onclick = toggleFS;
+  document.getElementById('btn-pause-fs').onclick = toggleFS;
+  document.getElementById('btn-mute').onclick = () => { muted = !muted; document.getElementById('btn-mute').textContent = muted ? 'الصوت: مكتوم' : 'الصوت: يعمل'; };
+  document.getElementById('btn-toggle-touch').onclick = () => { touchMode = !touchMode; document.getElementById('btn-toggle-touch').textContent = `أزرار اللمس: ${touchMode ? 'مفعّلة' : 'مخفية'}`; };
+  document.getElementById('btn-autoaim').onclick = () => { autoAim = !autoAim; document.getElementById('btn-autoaim').textContent = `تصويب تلقائي: ${autoAim ? 'مفعّل' : 'متوقف'}`; };
+  document.getElementById('btn-heal').onclick = () => { if (coins >= 45) { coins -= 45; player.hp = player.maxHp; player.sh = player.maxSh; saveState(); syncUI(); } };
+  document.getElementById('btn-retry-lvl').onclick = () => {
+    player.hp = player.maxHp; player.sh = player.maxSh; player.x = player.y = 800;
+    zombies = []; bullets = []; eBullets = []; reloading = false; ammoMap[curWeapon] = wMag(curWeapon);
+    phase = 'playing'; startLevel(level);
+  };
+  document.getElementById('btn-restart-keep').onclick = () => { resetRun(true); phase = 'playing'; startLevel(1); };
+  document.getElementById('btn-pause-restart').onclick = () => { resetRun(true); phase = 'playing'; startLevel(1); };
+  document.getElementById('btn-fresh-zero').onclick = () => { coins = 120; resetRun(false); saveState(); phase = 'playing'; startLevel(1); };
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; renderShop(); });
+
+  loadSave(); resetRun(true); syncUI(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
